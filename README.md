@@ -34,12 +34,34 @@ machine status history, secured with JWT authentication and role-based access co
 A default Admin account is created on first run from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`.
 
 ## Modules and Endpoints (29)
-| Module | Endpoints |
-|---|---|
-| Auth | POST /auth/login, GET /auth/me, POST /auth/logout |
-| Users | POST /users, GET /users |
-| Production Lines | GET, GET /:id, POST, PUT /:id, PATCH /:id, DELETE /:id, GET /:id/machines |
-| Machines | GET, GET /:id, POST, PATCH /:id, DELETE /:id |
-| Products | GET, GET /:id, POST, PATCH /:id, DELETE /:id |
-| Production Records | GET, GET /:id, POST, DELETE /:id |
-| Machine Logs | GET, GET /:id, POST |
+| # | Module | Method | Endpoint |
+|---|---|---|---|
+| 1 | Auth | POST | /api/v1/auth/login |
+| 2 | Auth | GET | /api/v1/auth/me |
+| 3 | Auth | POST | /api/v1/auth/logout |
+| 4 | Users | POST | /api/v1/users |
+| 5 | Users | GET | /api/v1/users |
+| 6 | Production Lines | GET | /api/v1/production-lines |
+| 7 | Production Lines | GET | /api/v1/production-lines/:id |
+| 8 | Production Lines | POST | /api/v1/production-lines |
+| 9 | Production Lines | PUT | /api/v1/production-lines/:id |
+| 10 | Production Lines | PATCH | /api/v1/production-lines/:id |
+| 11 | Production Lines | DELETE | /api/v1/production-lines/:id |
+| 12 | Production Lines | GET | /api/v1/production-lines/:id/machines |
+| 13 | Machines | GET | /api/v1/machines |
+| 14 | Machines | GET | /api/v1/machines/:id |
+| 15 | Machines | POST | /api/v1/machines |
+| 16 | Machines | PATCH | /api/v1/machines/:id |
+| 17 | Machines | DELETE | /api/v1/machines/:id |
+| 18 | Products | GET | /api/v1/products |
+| 19 | Products | GET | /api/v1/products/:id |
+| 20 | Products | POST | /api/v1/products |
+| 21 | Products | PATCH | /api/v1/products/:id |
+| 22 | Products | DELETE | /api/v1/products/:id |
+| 23 | Production Records | GET | /api/v1/production-records |
+| 24 | Production Records | GET | /api/v1/production-records/:id |
+| 25 | Production Records | POST | /api/v1/production-records |
+| 26 | Production Records | DELETE | /api/v1/production-records/:id |
+| 27 | Machine Logs | GET | /api/v1/machine-logs |
+| 28 | Machine Logs | GET | /api/v1/machine-logs/:id |
+| 29 | Machine Logs | POST | /api/v1/machine-logs |
