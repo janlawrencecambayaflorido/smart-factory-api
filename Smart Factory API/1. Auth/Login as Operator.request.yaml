@@ -1,0 +1,41 @@
+$kind: http-request
+description: Run "Login as Admin" first. If the Operator account does not exist yet, the Pre-request script creates it.
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{operatorEmail}}",
+      "password": "{{operatorPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      const adminToken = pm.collectionVariables.get('adminToken');
+      if (adminToken) {
+        pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/users',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken },
+          body: { mode: 'raw', raw: JSON.stringify({ fullName: 'Juan Dela Cruz', email: pm.variables.get('operatorEmail'), password: pm.variables.get('operatorPassword'), role: 'Operator' }) },
+        }, (err, res) => {
+          if (!err && res.code === 201) console.log('Created the Operator account first');
+        });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      if (json.accessToken) {
+        pm.collectionVariables.set('operatorToken', json.accessToken);
+        pm.collectionVariables.set('operatorTokenSavedAt', String(Date.now()));
+        console.log('Saved operatorToken');
+      }
+    language: text/javascript
+order: 3000

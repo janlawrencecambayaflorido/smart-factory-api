@@ -1,0 +1,35 @@
+$kind: http-request
+description: Deletes the production line saved in {{productionLineId}}. Returns 204. If that line still has machines (left over from an earlier run), a new empty temporary line is created first and deleted instead, so the request always passes on a rerun.
+url: "{{baseUrl}}/production-lines/{{productionLineId}}"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const base = pm.variables.get('baseUrl');
+      const h = { Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') };
+      const id = pm.collectionVariables.get('productionLineId');
+      pm.sendRequest({ url: base + '/production-lines/' + id + '/machines', header: h }, (err, res) => {
+        if (err || res.code !== 200) return;
+        const body = res.json();
+        const machines = Array.isArray(body) ? body : (body.data || []);
+        if (!machines.length) return;
+        pm.sendRequest({
+          url: base + '/production-lines', method: 'POST',
+          header: Object.assign({ 'Content-Type': 'application/json' }, h),
+          body: { mode: 'raw', raw: JSON.stringify({ lineName: 'Temp Delete Line ' + Date.now(), location: 'Temp', status: 'Active' }) },
+        }, (e2, r2) => {
+          if (!e2 && r2.code === 201) {
+            pm.collectionVariables.set('productionLineId', String(r2.json().productionLineId));
+            console.log('Line ' + id + ' has machines; deleting temporary line ' + r2.json().productionLineId + ' instead');
+          }
+        });
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Status 204', () => pm.response.to.have.status(204));
+    language: text/javascript
+order: 8000

@@ -1,0 +1,41 @@
+$kind: http-request
+description: Run "Login as Admin" first. If the Supervisor account does not exist yet, the Pre-request script creates it.
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{supervisorEmail}}",
+      "password": "{{supervisorPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      const adminToken = pm.collectionVariables.get('adminToken');
+      if (adminToken) {
+        pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/users',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken },
+          body: { mode: 'raw', raw: JSON.stringify({ fullName: 'Maria Santos', email: pm.variables.get('supervisorEmail'), password: pm.variables.get('supervisorPassword'), role: 'Supervisor' }) },
+        }, (err, res) => {
+          if (!err && res.code === 201) console.log('Created the Supervisor account first');
+        });
+      }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      if (json.accessToken) {
+        pm.collectionVariables.set('supervisorToken', json.accessToken);
+        pm.collectionVariables.set('supervisorTokenSavedAt', String(Date.now()));
+        console.log('Saved supervisorToken');
+      }
+    language: text/javascript
+order: 2000

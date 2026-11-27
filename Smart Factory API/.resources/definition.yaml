@@ -1,0 +1,150 @@
+$kind: collection
+description: |-
+  ITEC 116 Final Project - Automated Smart Factory and Production Line Tracking System.
+
+  Run "1. Auth > Login as Admin" first. Logins and create requests save tokens and IDs into collection variables automatically. The default Admin login matches ADMIN_EMAIL / ADMIN_PASSWORD in .env.example; change the adminEmail / adminPassword variables if yours differ.
+variables:
+  baseUrl: http://localhost:3000/api/v1
+  adminEmail: admin@factory.com
+  adminPassword: Admin@1234
+  supervisorEmail: supervisor@factory.com
+  supervisorPassword: Super@1234
+  operatorEmail: operator@factory.com
+  operatorPassword: Oper@1234
+  adminToken: ""
+  supervisorToken: ""
+  operatorToken: ""
+  logoutToken: ""
+  adminTokenSavedAt: ""
+  supervisorTokenSavedAt: ""
+  operatorTokenSavedAt: ""
+  productionLineId: ""
+  machineId: "1"
+  productId: "1"
+  recordId: "1"
+  logId: "1"
+  tempLineId: ""
+  tempMachineId: ""
+  tempProductId: ""
+  tempRecordId: ""
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      (function () {
+        const MAX_AGE_MS = 50 * 60 * 1000;
+        const auth = pm.request.auth;
+        if (auth && auth.type === 'noauth') return;
+        let raw = '{{adminToken}}';
+        try {
+          if (auth && auth.type === 'bearer') raw = String(auth.parameters().get('token') || raw);
+        } catch (e) {}
+        const match = raw.match(/(admin|supervisor|operator)Token/);
+        if (!match) return;
+        const role = match[1];
+        const base = pm.variables.get('baseUrl');
+
+        const isFresh = (r) => {
+          const token = pm.collectionVariables.get(r + 'Token');
+          const savedAt = Number(pm.collectionVariables.get(r + 'TokenSavedAt') || 0);
+          return Boolean(token) && Date.now() - savedAt < MAX_AGE_MS;
+        };
+
+        const login = (r, done) => pm.sendRequest({
+          url: base + '/auth/login',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json' },
+          body: { mode: 'raw', raw: JSON.stringify({ email: pm.variables.get(r + 'Email'), password: pm.variables.get(r + 'Password') }) },
+        }, (err, res) => {
+          const ok = !err && res.code === 200;
+          if (ok) {
+            pm.collectionVariables.set(r + 'Token', res.json().accessToken);
+            pm.collectionVariables.set(r + 'TokenSavedAt', String(Date.now()));
+            console.log('Auto-login: refreshed ' + r + 'Token');
+          }
+          done(ok);
+        });
+
+        const createAccount = (r, done) => pm.sendRequest({
+          url: base + '/users',
+          method: 'POST',
+          header: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') },
+          body: { mode: 'raw', raw: JSON.stringify({
+            fullName: r === 'operator' ? 'Juan Dela Cruz' : 'Maria Santos',
+            email: pm.variables.get(r + 'Email'),
+            password: pm.variables.get(r + 'Password'),
+            role: r === 'operator' ? 'Operator' : 'Supervisor',
+          }) },
+        }, () => done());
+
+        // "Delete production record" also creates a temporary record as the Operator
+        const roles = [role];
+        if (pm.info.requestName === 'Delete production record') roles.push('operator');
+
+        const ensureOne = (r, next) => {
+          if (r === 'admin' || isFresh(r)) return next();
+          login(r, (ok) => {
+            if (ok) return next();
+            createAccount(r, () => login(r, (ok2) => {
+              if (!ok2) console.warn('Auto-login as ' + r + ' failed. Check the ' + r + 'Email / ' + r + 'Password variables.');
+              next();
+            }));
+          });
+        };
+        const ensureRole = () => ensureOne(roles[0], () => (roles[1] ? ensureOne(roles[1], () => {}) : null));
+
+        // If this request uses {{productionLineId}} but that line no longer exists (deleted, or a fresh database),
+        // switch to an existing line, or create one, so the request does not fail with 404.
+        const usesLine = JSON.stringify(pm.request.toJSON()).includes('{{productionLineId}}') && pm.info.requestName !== '#3 Create production line';
+        const ensureLine = () => {
+          if (!usesLine) return;
+          const h = { Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') };
+          const id = pm.collectionVariables.get('productionLineId');
+          pm.sendRequest({ url: base + '/production-lines/' + (id || 0), header: h }, (err, res) => {
+            if (!err && res.code === 200) return;
+            pm.sendRequest({ url: base + '/production-lines?limit=100', header: h }, (e2, r2) => {
+              const rows = !e2 && r2.code === 200 ? r2.json() : [];
+              const list = Array.isArray(rows) ? rows : rows.data || [];
+              if (list.length) {
+                pm.collectionVariables.set('productionLineId', String(list[0].productionLineId));
+                return console.log('productionLineId ' + id + ' not found, using existing line ' + list[0].productionLineId);
+              }
+              pm.sendRequest({
+                url: base + '/production-lines', method: 'POST',
+                header: Object.assign({ 'Content-Type': 'application/json' }, h),
+                body: { mode: 'raw', raw: JSON.stringify({ lineName: 'Line A - Bottling', location: 'Building 1, Floor 1', status: 'Active' }) },
+              }, (e3, r3) => {
+                if (!e3 && r3.code === 201) {
+                  pm.collectionVariables.set('productionLineId', String(r3.json().productionLineId));
+                  console.log('No production lines found, created line ' + r3.json().productionLineId);
+                }
+              });
+            });
+          });
+        };
+        if (isFresh('admin')) { ensureLine(); return ensureRole(); }
+        login('admin', (ok) => {
+          if (!ok) return console.warn('Auto-login as admin failed. Is the server running, and do adminEmail / adminPassword match your .env?');
+          ensureLine();
+          ensureRole();
+        });
+      })();
+    language: text/javascript
+  - type: http:afterResponse
+    code: |-
+      (function () {
+        if (pm.response.code !== 401) return;
+        const auth = pm.request.auth;
+        let raw = '{{adminToken}}';
+        try {
+          if (auth && auth.type === 'bearer') raw = String(auth.parameters().get('token') || raw);
+        } catch (e) {}
+        const match = raw.match(/(admin|supervisor|operator)Token/);
+        if (match) pm.collectionVariables.set(match[1] + 'TokenSavedAt', '0');
+      })();
+    language: text/javascript
+auth:
+  - id: 3290c020-e14f-472e-b4df-3c95f7b36055
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{adminToken}}"

@@ -1,0 +1,24 @@
+$kind: http-request
+description: The Pre-request script creates a temporary product first, so your main demo product is not deleted.
+url: "{{baseUrl}}/products/{{tempProductId}}"
+method: DELETE
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.sendRequest({
+        url: pm.variables.get('baseUrl') + '/products',
+        method: 'POST',
+        header: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('adminToken') },
+        body: { mode: 'raw', raw: JSON.stringify({ productName: 'Temp Product ' + Date.now(), productType: 'Temp', targetQuantity: 1 }) },
+      }, (err, res) => {
+        if (!err && res.code === 201) pm.collectionVariables.set('tempProductId', res.json().productId);
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Status 204', () => pm.response.to.have.status(204));
+    language: text/javascript
+order: 5000

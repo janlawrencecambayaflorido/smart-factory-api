@@ -1,0 +1,41 @@
+$kind: http-request
+description: Admin only. Returns 201 and saves {{productionLineId}}. Sending it again returns 409 (line names are unique); the test then uses the existing line's ID.
+url: "{{baseUrl}}/production-lines"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "lineName": "Line A - Bottling",
+      "location": "Building 1, Floor 1",
+      "status": "Active"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 201 or 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('productionLineId', pm.response.json().productionLineId);
+        console.log('Saved productionLineId =', pm.response.json().productionLineId);
+      }
+      if (pm.response.code === 409) {
+        const wanted = JSON.parse(pm.request.body.raw)['lineName'];
+        pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/production-lines?limit=100',
+          header: { Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') },
+        }, (err, res) => {
+          const found = !err && res.code === 200 && res.json().find((row) => row.lineName === wanted);
+          if (found) {
+            pm.collectionVariables.set('productionLineId', String(found.productionLineId));
+            console.log('Already exists, using productionLineId =', found.productionLineId);
+          }
+        });
+      }
+    language: text/javascript
+order: 1000
