@@ -1,0 +1,27 @@
+$kind: http-request
+description: A1 - Public. Saves the token to {{adminToken}} automatically. Run this first.
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{adminEmail}}",
+      "password": "{{adminPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200', () => pm.response.to.have.status(200));
+      const json = pm.response.json();
+      if (json.accessToken) {
+        pm.collectionVariables.set('adminToken', json.accessToken);
+        pm.collectionVariables.set('adminTokenSavedAt', String(Date.now()));
+        console.log('Saved adminToken');
+      }
+    language: text/javascript
+order: 1000

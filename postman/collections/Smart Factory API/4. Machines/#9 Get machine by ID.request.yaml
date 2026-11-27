@@ -1,0 +1,45 @@
+$kind: http-request
+url: "{{baseUrl}}/machines/{{machineId}}"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const base = pm.variables.get('baseUrl');
+      const adminHeader = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') });
+      function ensure(path, idVar, idField, makeBody, nameField, done) {
+        const id = pm.collectionVariables.get(idVar);
+        const create = () => pm.sendRequest({ url: base + path, method: 'POST', header: adminHeader(), body: { mode: 'raw', raw: JSON.stringify(makeBody()) } }, (err, res) => {
+          if (!err && res.code === 201) {
+            pm.collectionVariables.set(idVar, String(res.json()[idField]));
+            console.log('Created missing ' + idVar + ' = ' + res.json()[idField]);
+            return done();
+          }
+          if (!err && res.code === 409 && nameField) {
+            return pm.sendRequest({ url: base + path + '?limit=100', header: adminHeader() }, (err2, res2) => {
+              const found = !err2 && res2.code === 200 && res2.json().find((row) => row[nameField] === makeBody()[nameField]);
+              if (found) pm.collectionVariables.set(idVar, String(found[idField]));
+              done();
+            });
+          }
+          done();
+        });
+        if (!id) return create();
+        pm.sendRequest({ url: base + path + '/' + id, header: adminHeader() }, (err, res) => (!err && res.code === 200 ? done() : create()));
+      }
+      const ensureLine = (done) => ensure('/production-lines', 'productionLineId', 'productionLineId', () => ({ lineName: 'Line A - Bottling', location: 'Building 1, Floor 1', status: 'Active' }), 'lineName', done);
+      const ensureMachine = (done) => ensureLine(() => ensure('/machines', 'machineId', 'machineId', () => ({ machineName: 'Filling Machine 01', machineType: 'Filler', status: 'Active', productionLineId: Number(pm.collectionVariables.get('productionLineId')) }), null, done));
+      const ensureProduct = (done) => ensure('/products', 'productId', 'productId', () => ({ productName: 'Mineral Water 500ml', productType: 'Bottled Water', unitOfMeasure: 'Piece', targetQuantity: 1000, description: '500ml PET bottle' }), 'productName', done);
+      ensureMachine(() => {
+        
+        
+        
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Status 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 4000

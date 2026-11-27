@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 5c416260-5413-4fd0-8f83-de49cafd65b0
+
+cloudResources:
+  collections:
+    ../postman/collections/Smart Factory API: 17060151-e52c-4d3a-8d50-9bb7e733b213
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

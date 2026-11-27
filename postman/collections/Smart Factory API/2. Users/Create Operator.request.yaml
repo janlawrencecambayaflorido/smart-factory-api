@@ -1,0 +1,38 @@
+$kind: http-request
+description: Admin only. 409 means it already exists (fine). Also logs in and saves {{operatorToken}}.
+url: "{{baseUrl}}/users"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Juan Dela Cruz",
+      "email": "{{operatorEmail}}",
+      "password": "{{operatorPassword}}",
+      "role": "Operator"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 201 or 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));
+      // Also logs in as the Operator and saves {{operatorToken}}
+      pm.sendRequest({
+        url: pm.variables.get('baseUrl') + '/auth/login',
+        method: 'POST',
+        header: { 'Content-Type': 'application/json' },
+        body: { mode: 'raw', raw: JSON.stringify({ email: pm.variables.get('operatorEmail'), password: pm.variables.get('operatorPassword') }) },
+      }, (err, res) => {
+        if (!err && res.code === 200) {
+          pm.collectionVariables.set('operatorToken', res.json().accessToken);
+          pm.collectionVariables.set('operatorTokenSavedAt', String(Date.now()));
+          console.log('Logged in and saved operatorToken');
+        }
+      });
+    language: text/javascript
+order: 2000

@@ -1,0 +1,37 @@
+$kind: http-request
+description: Logs out a separate, fresh Admin token (made in the Pre-request script) so your main {{adminToken}} keeps working. The test then shows that the logged-out token is rejected with 401.
+url: "{{baseUrl}}/auth/logout"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{logoutToken}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      setTimeout(() => {
+      pm.sendRequest({
+        url: pm.variables.get('baseUrl') + '/auth/login',
+        method: 'POST',
+        header: { 'Content-Type': 'application/json' },
+        body: { mode: 'raw', raw: JSON.stringify({ email: pm.variables.get('adminEmail'), password: pm.variables.get('adminPassword') }) },
+      }, (err, res) => {
+        if (!err && res.code === 200) {
+          pm.collectionVariables.set('logoutToken', res.json().accessToken);
+          pm.collectionVariables.set('logoutTokenSavedAt', String(Date.now()));
+          console.log('Logged in and saved logoutToken');
+        }
+      });
+      }, 1100);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Status 204', () => pm.response.to.have.status(204));
+      pm.sendRequest({
+        url: pm.variables.get('baseUrl') + '/auth/me',
+        header: { Authorization: 'Bearer ' + pm.variables.get('logoutToken') },
+      }, (err, res) => {
+        pm.test('Logged-out token is now rejected (401)', () => pm.expect(res.code).to.eql(401));
+      });
+    language: text/javascript
+order: 5000

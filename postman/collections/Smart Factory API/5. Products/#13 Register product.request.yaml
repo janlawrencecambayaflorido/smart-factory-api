@@ -1,0 +1,43 @@
+$kind: http-request
+description: Admin only. Returns 201 and saves {{productId}}. Sending it again returns 409 (product names are unique); the test then uses the existing product's ID.
+url: "{{baseUrl}}/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "productName": "Mineral Water 500ml",
+      "productType": "Bottled Water",
+      "unitOfMeasure": "Piece",
+      "targetQuantity": 1000,
+      "description": "500ml PET bottle"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 201 or 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('productId', pm.response.json().productId);
+        console.log('Saved productId =', pm.response.json().productId);
+      }
+      if (pm.response.code === 409) {
+        const wanted = JSON.parse(pm.request.body.raw)['productName'];
+        pm.sendRequest({
+          url: pm.variables.get('baseUrl') + '/products?limit=100',
+          header: { Authorization: 'Bearer ' + pm.collectionVariables.get('adminToken') },
+        }, (err, res) => {
+          const found = !err && res.code === 200 && res.json().find((row) => row.productName === wanted);
+          if (found) {
+            pm.collectionVariables.set('productId', String(found.productId));
+            console.log('Already exists, using productId =', found.productId);
+          }
+        });
+      }
+    language: text/javascript
+order: 1000

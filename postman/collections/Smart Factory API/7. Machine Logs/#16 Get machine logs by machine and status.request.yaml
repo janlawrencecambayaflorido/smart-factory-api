@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/machine-logs?machineId={{machineId}}&status=Maintenance"
+method: GET
+queryParams:
+  machineId: "{{machineId}}"
+  status: Maintenance
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Status 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 3000
