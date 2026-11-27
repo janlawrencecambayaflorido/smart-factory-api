@@ -28,10 +28,31 @@ machine status history, secured with JWT authentication and role-based access co
    npm run start:dev
    ```
    API base URL: `http://localhost:3000/api/v1`
-6. In Postman, import `Smart_Factory_API.postman_collection.json` (in the project root)
+6. In Postman, import `postman/Smart_Factory_API.postman_collection.json`
    and run **1. Auth → Login as Admin** first.
 
 A default Admin account is created on first run from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`.
+
+## Project Structure
+```
+smart-factory-api/
+├── src/                  NestJS source code (one folder per module)
+│   ├── auth/             Login, JWT strategy, guards
+│   ├── users/            User accounts and roles
+│   ├── production-lines/ Production lines
+│   ├── machines/         Machines and status
+│   ├── products/         Products
+│   ├── production-records/ Daily output and defects
+│   ├── machine-logs/     Machine activity history
+│   ├── common/           Shared guards, decorators, filters, enums
+│   └── main.ts           App entry point
+├── postman/              Postman workspace
+│   ├── collection/       Collection source (one YAML file per request)
+│   ├── globals/          Workspace globals
+│   └── Smart_Factory_API.postman_collection.json   Import this file
+├── .env.example          Environment variables template
+└── README.md
+```
 
 ## Modules and Endpoints (29)
 | # | Module | Method | Endpoint |

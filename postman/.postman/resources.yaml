@@ -4,4 +4,4 @@ workspace:
 
 localResources:
   collections:
-    - ../Smart Factory API
+    - ../collection
